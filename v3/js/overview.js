@@ -250,7 +250,7 @@ window.OVERVIEW = {
       tip: "Triggers and turning points work best when someone is already monitoring them, for example a heatwave warning or an annual survey count." },
     { tab: "summary", label: "Summarise", text: "A one-page summary poster with a species photo.",
       about: "The summary page is often the only page people read. It brings the key hazards, impacts, goals, triggers and actions together on one page with a photo of the species.",
-      doing: ["Use “Draft from earlier tabs” to fill the boxes automatically.", "Edit the text into short, clear points.", "Upload a species photo and add a credit."],
+      doing: ["Use “Draft from earlier tabs” to fill the boxes automatically.", "Edit the text into short, clear points.", "Add a species photo and a credit."],
       tip: "Write for landholders, rangers and funders who have not seen the rest of the plan. Two to four bullet points per box is usually enough." },
     { tab: "export", label: "Share and review", text: "Download Word and PDF reports. Monitor, and review the plan every 3–5 years or after major events.",
       about: "A plan is only useful if it is shared, used and kept up to date. Export the report, agree responsibilities, and come back to it as conditions change.",

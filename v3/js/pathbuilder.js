@@ -2,6 +2,8 @@
  * PATHWAY PLANNING (tab 6)
  * An interactive adaptation pathways map. Each root line is an action; clicking it opens that action's
  * pathway form (plan.pathway entry, same fields as content.js pathway.fields) below the map.
+ * Points are written in a small box beside the point itself. A point's note and the form's Trigger, Turning point
+ * or Stopping point box are the same text (and branch captions = Improved / additional action): see "shared text" below.
  * The map is stored in plan.pathwayBuilder = { lines: [...] } and saved with the plan.
  *
  * Line:  { id, actionId?, label?, parentId?, fromPointId?, caption?, start?, points: [...] }
@@ -18,13 +20,13 @@
   const riskLabel = r => bandOf(r).label;
   const X0 = 270, X1 = 960, W = 1000, LANE = 74, TOP = 92;
   const TYPES = {
-    trigger: { label: "Trigger", colour: "#2b6cb0", prompt: "What will tell you it is time to start this action?" },
-    turning: { label: "Turning point", colour: "#d99a00", prompt: "What will tell you this action is no longer enough?" },
-    stop: { label: "Stopping point", colour: "#c62828", prompt: "What will tell you to stop this action?" }
+    trigger: { field: "trigger", label: "Trigger", colour: "#2b6cb0", prompt: "What will tell you it is time to start this action?" },
+    turning: { field: "turning", label: "Turning point", colour: "#d99a00", prompt: "What will tell you this action is no longer enough?" },
+    stop: { field: "stopping", label: "Stopping point", colour: "#c62828", prompt: "What will tell you to stop this action?" }
   };
   // line colours avoid the point colours (blue trigger, amber turning, red stop)
   const PALETTE = ["#1f5f4a", "#6a4c93", "#2f8f6b", "#4a6572", "#7a3e65", "#3c7d8c", "#5f7d2a", "#8a6d1d"];
-  let root = null, selected = null; // selected = { line } or { line, point }
+  let root = null, selected = null; // selected = { line }, { line, at } (clicked at this level of risk) or { line, point }
 
   const A = () => window.AppAPI;
   const h = (...a) => A().h(...a);
@@ -74,11 +76,19 @@
   }
   function removeLine(l) {
     lines().filter(c => c.parentId === l.id).forEach(removeLine);
+    if (l.parentId) toForm(byId(l.parentId), "improved", l.caption, "");
     store().lines = lines().filter(x => x !== l);
   }
   function removePoint(line, point) {
     lines().filter(c => c.fromPointId === point.id).forEach(removeLine);
+    toForm(line, (TYPES[point.type] || TYPES.turning).field, point.note, "");
     line.points = line.points.filter(p => p !== point);
+  }
+  function askRemovePoint(l, p) {
+    const kids = lines().filter(c => c.fromPointId === p.id).length, text = (p.note || "").trim();
+    if ((kids || text) && !confirm("Delete this point" + (kids ? " and its " + kids + " branch(es)" : "") + "?" +
+      (text && !l.parentId ? " Its text is also removed from the pathway form." : ""))) return;
+    closePop(); removePoint(l, p); selected = { line: l }; save(); refresh();
   }
   const uid = () => A().uid();
 
@@ -87,7 +97,7 @@
     const P = A().getPlan().pathway || [];
     if (!P.length) { alert("There are no pathway details yet. Click a line and fill in its pathway first."); return; }
     if (lines().length && !confirm("Replace the current map with a draft built from the pathway details? Points you have placed will be replaced.")) return;
-    store().lines = [];
+    closePop(); store().lines = [];
     P.forEach(p => {
       const later = p.timing === "Later";
       const l = { id: uid(), actionId: p.actionId || "", label: p.actionText || "", start: R0, points: [] };
@@ -200,6 +210,7 @@
       h("text", { x: 14, y: 58, class: "pb-tick" }, "Action"));
 
     const laneY = new Map(rows.map(r => [r.l.id, r.y]));
+    svg.laneY = laneY;   // used to place the writing box beside a point
     rows.forEach((r, ri) => {
       const { l, depth, s, label, pts, y } = r;
       const c = colourOf(l), e = lineEnd(l);
@@ -218,7 +229,8 @@
       // branch connector from the parent point
       if (l.parentId && laneY.has(l.parentId)) {
         const py = laneY.get(l.parentId);
-        g.append(h("path", { d: `M${xs} ${py} C${xs + 30} ${py} ${xs} ${y} ${xs + 30} ${y}`, fill: "none", stroke: c, "stroke-width": 3, opacity: 0.8, "stroke-linecap": "round" }));
+        g.append(h("path", { d: `M${xs} ${py} C${xs + 30} ${py} ${xs} ${y} ${xs + 30} ${y}`, fill: "none", stroke: c, "stroke-width": 3, opacity: 0.8, "stroke-linecap": "round",
+          "pointer-events": "none" }));   // it starts on top of the parent point and must not block clicks on it
       }
       const x0 = l.parentId ? xs + 30 : xs;
       const trig = (l.points || []).filter(p => p.type === "trigger" && p.risk >= s && (e === null || p.risk <= e)).sort((a, b) => a.risk - b.risk)[0];
@@ -226,13 +238,15 @@
       if (trig && xt > x0) g.append(h("line", { x1: x0, y1: y, x2: xt, y2: y, stroke: c, "stroke-width": 2.5, "stroke-dasharray": "2 7", "stroke-linecap": "round", opacity: 0.85 }));
       if (xe > xt) g.append(h("line", { x1: xt, y1: y, x2: xe, y2: y, stroke: c, "stroke-width": l.parentId ? 3 : 3.5, "stroke-linecap": "round", opacity: l.parentId ? 0.85 : 1 }));
       if (e === null) g.append(h("path", { d: `M${X1} ${y - 7} l11 7 l-11 7 z`, fill: c, opacity: l.parentId ? 0.85 : 1 }));
-      // click anywhere along the line to open its pathway form (the click position is used for "Add a point")
+      // click anywhere along the line to add a point there (its pathway form opens below the map)
       const hit = h("line", { x1: x0, y1: y, x2: X1, y2: y, stroke: "transparent", "stroke-width": 20, class: "pb-hit" });
-      hit.appendChild(h("title", null, "Click to open this pathway"));
+      hit.appendChild(h("title", null, "Click to add a point here"));
       hit.addEventListener("click", ev => {
-        selected = { line: l, at: Math.max(s, riskOf(toSvgX(svg, ev.clientX))) }; refresh(); showEditor();
+        selected = { line: l, at: Math.max(s, riskOf(toSvgX(svg, ev.clientX))) }; refresh(); openPop();
       });
       g.append(hit);
+      if (selected && selected.line === l && selected.at !== undefined && !selected.point)   // where the line was clicked
+        g.append(h("circle", { cx: xOf(selected.at), cy: y, r: 8.5, fill: "#fff", stroke: c, "stroke-width": 2, "stroke-dasharray": "3 3", class: "pb-at" }));
       if (!l.parentId) {
         const sh = h("circle", { cx: xs, cy: y, r: 6, fill: "#fff", stroke: c, "stroke-width": 2.5, class: "pb-start", tabindex: 0 });
         sh.appendChild(h("title", null, "Start: " + riskLabel(s) + " climate risk (drag to change)"));
@@ -259,8 +273,8 @@
             ev.preventDefault();
             p.risk = Math.min(R1, Math.max(lineStart(l), p.risk + (ev.key === "ArrowRight" ? 2 : -2)));
             selected = { line: l, point: p }; save(); refresh(true);
-          } else if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selected = { line: l, point: p }; refresh(true); }
-          else if (ev.key === "Delete") { removePoint(l, p); selected = null; save(); refresh(); }
+          } else if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selected = { line: l, point: p }; refresh(); openPop(true); }
+          else if (ev.key === "Delete") askRemovePoint(l, p);
         });
         g.append(pg);
       });
@@ -302,6 +316,7 @@
         if (point) selected = { line, point };
         if (moved) save();
         refresh(true);
+        if (point) openPop(!moved);
       };
       el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
     });
@@ -317,6 +332,78 @@
                        : plan.pathway.find(p => !p.actionId && name && (p.actionText || "").trim() === name))
       || { id: uid(), actionId: l.actionId || "", actionText: l.actionId ? "" : name };
   }
+  /* ---------- shared text: the map and the pathway form hold the same words ----------
+     A point's note is the form's Trigger / Turning point / Stopping point text, and a branch's caption is its
+     "Improved / additional action". With several points of one type, each note is its own line in the form box.
+     Text written only in the form is never overwritten. Branches have no form, so points on them stay on the map. */
+  // in text (a form box), replace the line(s) reading `old` with `neu`; add neu as a new line if old is not there
+  function swapText(text, old, neu) {
+    text = text || ""; old = (old || "").trim() ? old : ""; neu = (neu || "").trim() ? neu : "";
+    if (old) {
+      const hay = "\n" + text + "\n", i = hay.indexOf("\n" + old + "\n");
+      if (i >= 0) return (hay.slice(0, i) + (neu ? "\n" + neu : "") + "\n" + hay.slice(i + old.length + 2)).slice(1, -1);
+    }
+    return !neu ? text : text.trim() ? text.replace(/\n+$/, "") + "\n" + neu : neu;
+  }
+  // map -> form (the line's own action only)
+  function toForm(l, field, old, neu) {
+    if (!l || l.parentId) return;
+    const entry = pathwayEntry(l), P = A().getPlan().pathway, isNew = !P.includes(entry);
+    if (isNew && !((neu || "").trim() && (entry.actionId || entry.actionText))) return;
+    entry[field] = swapText(entry[field], old, neu);
+    if (isNew) P.push(entry);
+  }
+  function setNote(l, p, text) { const old = p.note; p.note = text; toForm(l, (TYPES[p.type] || TYPES.turning).field, old, text); }
+  function setType(l, p, type) {
+    if (p.type === type) return;
+    toForm(l, (TYPES[p.type] || TYPES.turning).field, p.note, "");
+    p.type = type;
+    if ((p.note || "").trim()) toForm(l, TYPES[type].field, "", p.note);
+    else fillFromForm(l, p);
+  }
+  function setCaption(l, text) { const old = l.caption; l.caption = text; toForm(byId(l.parentId), "improved", old, text); }
+  // the only point of its type starts with what the form already says
+  function fillFromForm(l, p) {
+    if (l.parentId || (p.note || "").trim() || (l.points || []).some(q => q !== p && q.type === p.type)) return;
+    p.note = pathwayEntry(l)[TYPES[p.type].field] || "";
+  }
+  // the map texts behind one form box: [{ get, set }], in order along the line
+  function partsOf(l, field) {
+    if (field === "improved") return lines().filter(c => c.parentId === l.id).sort((a, b) => lineStart(a) - lineStart(b))
+      .map(c => ({ get: () => c.caption || "", set: v => { c.caption = v; } }));
+    return (l.points || []).filter(p => (TYPES[p.type] || TYPES.turning).field === field).sort((a, b) => a.risk - b.risk)
+      .map(p => ({ get: () => p.note || "", set: v => { p.note = v; } }));
+  }
+  const SHARED = ["trigger", "turning", "improved", "stopping"];
+  // form -> map, after a form box changed from prev to now
+  function fromForm(l, field, prev, now) {
+    const parts = partsOf(l, field);
+    if (!parts.length) return;
+    if (parts.length === 1 && (!parts[0].get().trim() || parts[0].get() === prev)) { parts[0].set(now); return; }
+    const a = prev.split("\n"), b = now.split("\n");
+    if (!now.trim()) parts.forEach(q => { if (("\n" + prev + "\n").includes("\n" + q.get() + "\n")) q.set(""); });
+    else if (a.length === b.length) a.forEach((t, i) => {
+      if (t === b[i] || !t.trim()) return;
+      const q = parts.find(x => x.get() === t); if (q) q.set(b[i]);
+    });
+  }
+  // plans filled in before the texts were shared: fill whichever side is empty, never replace anything
+  function fillGaps() {
+    let n = 0;
+    lines().filter(l => !l.parentId).forEach(l => SHARED.forEach(field => {
+      const parts = partsOf(l, field), have = parts.map(q => q.get()).filter(t => t.trim());
+      const text = pathwayEntry(l)[field] || "";
+      if (!text.trim() && have.length) { toForm(l, field, "", have.join("\n")); n++; }
+      else if (text.trim() && parts.length === 1 && !have.length) { parts[0].set(text); n++; }
+    }));
+    if (n) save();
+  }
+
+  function addPoint(l, type, risk) {
+    const pt = { id: uid(), type, risk, note: "" };
+    (l.points || (l.points = [])).push(pt); fillFromForm(l, pt);
+    selected = { line: l, point: pt }; save(); refresh(); openPop(true);
+  }
   // "Add a point" buttons: trigger / turning / stop at the level of risk where the line was clicked
   function addPointRow(l) {
     const clicked = selected && selected.at !== undefined;
@@ -324,12 +411,93 @@
     return h("div", { class: "pb-addpoint" },
       h("span", { class: "field-label" }, clicked ? "Add a point at " + riskLabel(selected.at).toLowerCase() + " climate risk (where you clicked):" : "Add a point (or click on the line first to choose where):"),
       h("div", { class: "pb-types" }, Object.entries(TYPES).map(([k, v]) =>
-        h("button", { type: "button", class: "pb-type", style: "--c:" + v.colour, onclick: () => {
-          const pt = { id: uid(), type: k, risk: at(k), note: "" };
-          (l.points || (l.points = [])).push(pt); selected = { line: l, point: pt }; save(); refresh();
-          setTimeout(() => { const n = document.getElementById("pb-note"); if (n) n.focus(); }, 0);
-        } }, h("span", { class: "pb-swatch" }), "+ " + v.label))));
+        h("button", { type: "button", class: "pb-type", style: "--c:" + v.colour, onclick: () => addPoint(l, k, at(k)) },
+          h("span", { class: "pb-swatch" }), "+ " + v.label))));
   }
+
+  /* ---------- the writing box beside a point (or where a line was clicked) ---------- */
+  let pop = null;   // { el, up }: up = placed above the point
+  function closePop() { if (pop) { pop.el.remove(); pop = null; } }
+  // typing in the box: redraw the map and the form below it, but leave the box (and the cursor) alone
+  function typed() { save(); refreshMap(); refreshEditor(); placePop(); }
+
+  function openPop(focus) {
+    closePop();
+    if (!selected || !stage) return;
+    const el = h("div", { class: "pb-pop", role: "dialog" });
+    pop = { el, up: null };
+    fillPop(el); stage.append(el); placePop();
+    if (focus) { const t = el.querySelector("textarea"); if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); } }
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function fillPop(el) {
+    const l = selected.line, p = selected.point;
+    const head = (...t) => h("div", { class: "pb-pop-head" }, h("strong", null, ...t),
+      h("button", { type: "button", class: "pb-pop-x", "aria-label": "Close", onclick: () => { closePop(); if (!p) { selected = { line: l }; refresh(); } } }, "✕"));
+    const toFormBtn = l.parentId ? null : h("button", { type: "button", class: "link-btn", onclick: () => { closePop(); selected = { line: l }; refresh(); showEditor(); } }, "Pathway form ↓");
+    const chips = (pick, plus) => h("div", { class: "pb-types" }, Object.entries(TYPES).map(([k, v]) =>
+      h("button", Object.assign({ type: "button", class: "pb-type" + (!plus && p.type === k ? " on" : ""), style: "--c:" + v.colour, onclick: () => pick(k) },
+        plus ? {} : { "aria-pressed": String(p.type === k) }), h("span", { class: "pb-swatch" }), (plus ? "+ " : "") + v.label)));
+    if (!p) {
+      el.setAttribute("aria-label", "Add a point");
+      if (l.parentId) {
+        const cap = h("textarea", { rows: 2, id: "pb-pop-caption", placeholder: "e.g. Add shade planting and a heat-stress response team",
+          oninput: ev => { setCaption(l, ev.target.value); typed(); } });
+        cap.value = l.caption || "";
+        el.append(head("Alternate or improved action"), h("label", { for: "pb-pop-caption" }, "What is the alternate or improved action?"), cap);
+        if (selected.at === undefined) { el.append(h("div", { class: "pb-pop-foot" }, h("button", { type: "button", class: "btn primary small", onclick: closePop }, "Done"))); return; }
+        el.append(h("div", { class: "pb-pop-sub" }, "Or add a point at " + riskLabel(selected.at).toLowerCase() + " climate risk:"));
+      } else el.append(head("Add a point at " + riskLabel(selected.at).toLowerCase() + " climate risk"));
+      el.append(chips(k => addPoint(l, k, selected.at), true), toFormBtn ? h("div", { class: "pb-pop-foot" }, toFormBtn) : "");
+      return;
+    }
+    const t = TYPES[p.type] || TYPES.turning;
+    el.setAttribute("aria-label", t.label);
+    const band = h("span", null, riskLabel(p.risk));
+    const note = h("textarea", { rows: 3, id: "pb-note", oninput: ev => { setNote(l, p, ev.target.value); typed(); } });
+    note.value = p.note || "";
+    const risk = h("input", { type: "range", id: "pb-risk", class: "pb-risk-range", min: R0, max: R1, step: 1, value: p.risk,
+      "aria-label": "Climate risk level", "aria-valuetext": riskLabel(p.risk) + " climate risk",
+      style: "--ramp:linear-gradient(90deg," + RISK().bands.map(b => b.color).join(",") + ")",
+      oninput: ev => { p.risk = Math.max(lineStart(l), parseInt(ev.target.value, 10)); ev.target.value = p.risk;
+        band.textContent = riskLabel(p.risk); ev.target.setAttribute("aria-valuetext", riskLabel(p.risk) + " climate risk"); refreshMap(); },
+      onchange: () => { save(); refreshMap(); placePop(); } });
+    el.append(head(t.label, " · ", band, " climate risk"),
+      chips(k => { setType(l, p, k); save(); refresh(); openPop(true); }),
+      h("label", { for: "pb-note" }, t.prompt), note,
+      l.parentId ? "" : h("div", { class: "pb-pop-hint" }, "Also fills in “" + formLabel(t.field) + "” in the pathway form."),
+      risk,
+      h("div", { class: "pb-pop-foot" },
+        h("button", { type: "button", class: "btn primary small", onclick: () => closePop() }, "Done"),
+        h("button", { type: "button", class: "link-btn", onclick: () => {
+          const child = { id: uid(), parentId: l.id, fromPointId: p.id, caption: "", points: [] };
+          lines().push(child); selected = { line: child }; save(); refresh(); openPop(true);
+        } }, "⤴ Branch a new path"),
+        h("button", { type: "button", class: "link-btn", onclick: () => askRemovePoint(l, p) }, "Delete"), toFormBtn || ""));
+  }
+  const formLabel = id => ((window.APP_CONTENT.pathway.fields || []).find(f => f.id === id) || { label: id }).label;
+
+  // put the box just below its point (above it when there is no room below), inside the map area
+  function placePop() {
+    if (!pop || !selected) return;
+    const svg = mapHolder.querySelector("svg"), l = selected.line, y = svg && svg.laneY && svg.laneY.get(l.id);
+    if (y === undefined || !svg.getScreenCTM()) { closePop(); return; }
+    const risk = selected.point ? selected.point.risk : selected.at !== undefined ? selected.at : lineStart(l);
+    const m = svg.getScreenCTM(), sx = m.a * (xOf(risk) + (l.parentId && !selected.point && selected.at === undefined ? 45 : 0)) + m.e, sy = m.d * y + m.f;
+    const st = stage.getBoundingClientRect(), w = pop.el.offsetWidth, ht = pop.el.offsetHeight;
+    if (pop.up === null) { const below = window.innerHeight - sy - 34; pop.up = below < ht + 8 && sy - 80 > ht; }
+    const left = Math.max(4, Math.min(sx - st.left - w / 2, st.width - w - 4));
+    pop.el.style.left = left + "px";
+    pop.el.style.top = (pop.up ? sy - st.top - 18 - ht : sy - st.top + 32) + "px";
+    pop.el.style.setProperty("--ax", Math.max(16, Math.min(w - 16, sx - st.left - left)) + "px");
+    pop.el.classList.toggle("up", pop.up);
+  }
+  document.addEventListener("pointerdown", ev => { if (pop && !pop.el.contains(ev.target)) closePop(); }, true);
+  document.addEventListener("keydown", ev => {
+    if (ev.key !== "Escape" || !pop) return;
+    closePop(); const g = mapHolder && mapHolder.querySelector(".pb-point.sel"); if (g) g.focus();
+  });
+  window.addEventListener("resize", () => placePop());
   function showEditor() {
     setTimeout(() => { const hd = edHolder && edHolder.querySelector(".pb-ed-head"); if (hd) hd.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 0);
   }
@@ -338,96 +506,69 @@
   function editor() {
     const box = h("div", { class: "pb-editor" });
     if (!selected || !lines().includes(selected.line)) {
-      box.append(h("p", { class: "note", style: "margin:0" }, "Click a line or its name to open its pathway form. Click a point to edit it."));
+      box.append(h("p", { class: "note", style: "margin:0" }, "Click on a line to add a trigger, turning point or stopping point there. Click a point to write or change its text. Click an action’s name to open its pathway form here."));
       return box;
     }
-    const l = selected.line, p = selected.point;
-    if (p) {
-      const t = TYPES[p.type] || TYPES.turning;
-      const note = h("textarea", { rows: 2, id: "pb-note", oninput: ev => { p.note = ev.target.value; save(); refreshMap(); } });
-      note.value = p.note || "";
-      const bandOut = h("span", { class: "pb-risk-out" }, riskLabel(p.risk));
-      const riskIn = h("input", { type: "range", id: "pb-risk", class: "pb-risk-range", min: R0, max: R1, step: 1, value: p.risk,
-        "aria-valuetext": riskLabel(p.risk) + " climate risk",
-        style: "--ramp:linear-gradient(90deg," + RISK().bands.map(b => b.color).join(",") + ")",
-        oninput: ev => { p.risk = Math.max(lineStart(l), parseInt(ev.target.value, 10)); ev.target.value = p.risk;
-          bandOut.textContent = riskLabel(p.risk); ev.target.setAttribute("aria-valuetext", riskLabel(p.risk) + " climate risk"); refreshMap(); },
-        onchange: () => { save(); refresh(true); } });
-      box.append(
-        h("div", { class: "pb-ed-head" }, h("strong", null, "Point on: "), shortTxt(lineName(l), 70), " ",
-          h("button", { type: "button", class: "link-btn", onclick: () => { selected = { line: l }; refresh(); } }, "Open the pathway form \u203a")),
-        h("div", { class: "pb-types", role: "radiogroup", "aria-label": "Point type" }, Object.entries(TYPES).map(([k, v]) =>
-          h("button", { type: "button", role: "radio", "aria-checked": String(p.type === k), class: "pb-type" + (p.type === k ? " on" : ""),
-            style: "--c:" + v.colour, onclick: () => { p.type = k; save(); refresh(true); } }, h("span", { class: "pb-swatch" }), v.label))),
-        h("div", { class: "pb-ed-grid" },
-          h("div", null, h("label", { class: "field-label", for: "pb-risk" }, "Climate risk level: ", bandOut), riskIn,
-            h("div", { class: "pb-risk-ends" }, h("span", null, "Low"), h("span", null, "Extreme"))),
-          h("div", null, h("label", { class: "field-label", for: "pb-note" }, t.prompt), note)),
-        h("div", { class: "btn-row" },
-          h("button", { type: "button", class: "btn secondary", onclick: () => {
-            const child = { id: uid(), parentId: l.id, fromPointId: p.id, caption: "", points: [] };
-            lines().push(child); selected = { line: child }; save(); refresh();
-            setTimeout(() => { const c = document.getElementById("pb-caption"); if (c) c.focus(); }, 0);
-          } }, "⤴ Branch a new path from here"),
-          h("button", { type: "button", class: "btn ghost", onclick: () => {
-            const kids = lines().filter(c => c.fromPointId === p.id).length;
-            if (kids && !confirm("This point has " + kids + " branch(es). Delete the point and its branches?")) return;
-            removePoint(l, p); selected = { line: l }; save(); refresh();
-          } }, "Delete point")));
+    const l = selected.line;
+    box.append(h("div", { class: "pb-ed-head" }, h("strong", null, l.parentId ? "Alternate / improved path: " : "Pathway for: "),
+      shortTxt(displayName(l).replace(/^Alternate path: /, ""), 110)));
+    if (l.parentId) {
+      const cap = h("textarea", { rows: 2, id: "pb-caption", placeholder: "e.g. Add shade planting and a heat-stress response team",
+        oninput: ev => { setCaption(l, ev.target.value); save(); refreshMap(); } });
+      cap.value = l.caption || "";
+      box.append(h("label", { class: "field-label", for: "pb-caption" }, "Caption: what is the alternate or improved action?"), cap);
     } else {
-      box.append(h("div", { class: "pb-ed-head" }, h("strong", null, l.parentId ? "Alternate / improved path: " : "Pathway for: "),
-        shortTxt(displayName(l).replace(/^Alternate path: /, ""), 110)));
-      if (l.parentId) {
-        const cap = h("textarea", { rows: 2, id: "pb-caption", placeholder: "e.g. Add shade planting and a heat-stress response team",
-          oninput: ev => { l.caption = ev.target.value; save(); refreshMap(); } });
-        cap.value = l.caption || "";
-        box.append(h("label", { class: "field-label", for: "pb-caption" }, "Caption: what is the alternate or improved action?"), cap);
-      } else {
-        const acts = A().namedActions();
-        const sel = h("select", { id: "pb-action", onchange: ev => {
-            const P = A().getPlan().pathway || [], entry = pathwayEntry(l), was = P.includes(entry);
-            l.actionId = ev.target.value === "__other" ? "" : ev.target.value;
-            if (was && !P.some(q => q !== entry && l.actionId && q.actionId === l.actionId)) { entry.actionId = l.actionId; entry.actionText = l.actionId ? "" : (l.label || ""); }
-            save(); refresh(true); } },
-          h("option", { value: "__other" }, "Type my own name"), acts.map(a => h("option", { value: a.id }, a.num + ". " + shortTxt(a.text, 80))));
-        sel.value = l.actionId && acts.some(a => a.id === l.actionId) ? l.actionId : "__other";
-        box.append(h("label", { class: "field-label", for: "pb-action" }, "Action (from Actions tab)"), sel);
-        if (sel.value === "__other") {
-          const nm = h("input", { type: "text", value: l.label || "", placeholder: "Name of the action", "aria-label": "Action name",
-            oninput: ev => { const P = A().getPlan().pathway || [], entry = pathwayEntry(l);
-              l.label = ev.target.value; if (P.includes(entry)) entry.actionText = l.label; save(); refreshMap(); } });
-          box.append(nm);
-        }
-        box.append(h("p", { class: "note" }, "Starts at " + riskLabel(lineStart(l)).toLowerCase() + " climate risk. Drag the hollow circle at the start of the line to change it."));
+      const acts = A().namedActions();
+      const sel = h("select", { id: "pb-action", onchange: ev => {
+          const P = A().getPlan().pathway || [], entry = pathwayEntry(l), was = P.includes(entry);
+          l.actionId = ev.target.value === "__other" ? "" : ev.target.value;
+          if (was && !P.some(q => q !== entry && l.actionId && q.actionId === l.actionId)) { entry.actionId = l.actionId; entry.actionText = l.actionId ? "" : (l.label || ""); }
+          save(); refresh(true); } },
+        h("option", { value: "__other" }, "Type my own name"), acts.map(a => h("option", { value: a.id }, a.num + ". " + shortTxt(a.text, 80))));
+      sel.value = l.actionId && acts.some(a => a.id === l.actionId) ? l.actionId : "__other";
+      box.append(h("label", { class: "field-label", for: "pb-action" }, "Action (from Actions tab)"), sel);
+      if (sel.value === "__other") {
+        const nm = h("input", { type: "text", value: l.label || "", placeholder: "Name of the action", "aria-label": "Action name",
+          oninput: ev => { const P = A().getPlan().pathway || [], entry = pathwayEntry(l);
+            l.label = ev.target.value; if (P.includes(entry)) entry.actionText = l.label; save(); refreshMap(); } });
+        box.append(nm);
       }
-      box.append(addPointRow(l));
-      if (!l.parentId) {
-        // the pathway form (same fields as content.js pathway.fields), editing this action's plan.pathway entry
-        const entry = pathwayEntry(l);
-        const P = A().getPlan().pathway;
-        box.append(h("h3", { class: "pb-form-title" }, "Pathway details"),
-          h("p", { class: "note" }, "These details go into the Pathway planning table and summary of the report."),
-          A().pathwayForm(entry, () => { if (!P.includes(entry)) P.push(entry); }));
-      }
-      box.append(h("div", { class: "btn-row", style: "margin-top:10px" },
-        h("button", { type: "button", class: "btn ghost", onclick: () => {
-          const P = A().getPlan().pathway || [], entry = l.parentId ? null : pathwayEntry(l);
-          if (!confirm("Delete this line" + (lines().some(c => c.parentId === l.id) ? " and its branches" : "") +
-            (entry && P.includes(entry) ? " and its pathway details" : "") + "?")) return;
-          if (entry && P.includes(entry)) P.splice(P.indexOf(entry), 1);
-          removeLine(l); selected = null; save(); refresh();
-        } }, "Delete line")));
+      box.append(h("p", { class: "note" }, "Starts at " + riskLabel(lineStart(l)).toLowerCase() + " climate risk. Drag the hollow circle at the start of the line to change it."));
     }
+    box.append(addPointRow(l));
+    if (!l.parentId) {
+      // the pathway form (same fields as content.js pathway.fields), editing this action's plan.pathway entry
+      const entry = pathwayEntry(l);
+      const P = A().getPlan().pathway;
+      const was = Object.fromEntries(SHARED.map(f => [f, entry[f] || ""]));
+      box.append(h("h3", { class: "pb-form-title" }, "Pathway details"),
+        h("p", { class: "note" }, "These details go into the Pathway planning table and summary of the report. Trigger, turning point, stopping point and improved action are shared with the map: write them in either place."),
+        A().pathwayForm(entry, () => {
+          if (!P.includes(entry)) P.push(entry);
+          let hit = false;
+          SHARED.forEach(f => { const now = entry[f] || ""; if (now !== was[f]) { fromForm(l, f, was[f], now); was[f] = now; hit = true; } });
+          if (hit) { save(); refreshMap(); }
+        }));
+    }
+    box.append(h("div", { class: "btn-row", style: "margin-top:10px" },
+      h("button", { type: "button", class: "btn ghost", onclick: () => {
+        const P = A().getPlan().pathway || [], entry = l.parentId ? null : pathwayEntry(l);
+        if (!confirm("Delete this line" + (lines().some(c => c.parentId === l.id) ? " and its branches" : "") +
+          (entry && P.includes(entry) ? " and its pathway details" : "") + "?")) return;
+        if (entry && P.includes(entry)) P.splice(P.indexOf(entry), 1);
+        removeLine(l); selected = null; save(); refresh();
+      } }, "Delete line")));
     return box;
   }
 
   /* ---------- page ---------- */
-  let mapHolder = null, edHolder = null;
+  let mapHolder = null, edHolder = null, stage = null;
+  function refreshEditor() { if (edHolder) edHolder.replaceChildren(editor()); }
   function refreshMap() { if (mapHolder) mapHolder.replaceChildren(draw()); }
   function refresh(keepFocus) {
     const focusLabel = keepFocus && document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("aria-label");
     refreshMap();
-    if (edHolder) edHolder.replaceChildren(editor());
+    refreshEditor();
     if (focusLabel && selected && selected.point) {
       const g = mapHolder.querySelector(".pb-point.sel"); if (g) g.focus();
     }
@@ -446,9 +587,9 @@
   }
 
   function render(el) {
-    selected = null;
+    closePop(); selected = null;
     root = el;
-    syncFromPathways();
+    syncFromPathways(); fillGaps();
     const unused = () => { const used = new Set(lines().map(l => l.actionId)); return A().namedActions().filter(a => !used.has(a.id)); };
     const addBtn = h("button", { type: "button", class: "btn primary", onclick: () => {
       const next = unused()[0];
@@ -466,7 +607,7 @@
       h("div", { class: "card pb-card" },
         h("div", { class: "btn-row pb-toolbar" }, addBtn, addAll,
           h("button", { type: "button", class: "btn ghost", title: "Rebuild the map from what is written in each pathway (replaces the current map)", onclick: importFromPathways }, "Draft the map from the pathway details")),
-        h("div", { class: "pb-scroll" }, mapHolder),
+        stage = h("div", { class: "pb-stage" }, h("div", { class: "pb-scroll", onscroll: () => placePop() }, mapHolder)),
         h("div", { class: "pb-legend" },
           Object.values(TYPES).map(t => h("span", null, h("i", { class: "pb-lg-dot", style: "background:" + t.colour }), t.label)),
           h("span", null, h("i", { class: "pb-lg-dash" }), "Waiting (before the trigger)"),

@@ -219,7 +219,7 @@ window.APP_CONTENT = {
     intro: "Where the assessment applies. This can be a single site, a property, a Local Government Area (LGA), or a region or catchment.",
     links: [["visualisationTool", "Visualisation tool"]],
     photosHelp: {
-      instructions: "Upload photos of the site and the species\u2019 habitat, and give each one a short caption saying what it shows, where and when.",
+      instructions: "Add photos of the site and the species\u2019 habitat, and give each one a short caption saying what it shows, where and when.",
       examples: "View east along the creek from photo point PP1, October 2026\nRoost trees on the exposed western edge, showing heat-damaged canopy\nFeed trees planted in 2024, now about 2 m tall",
       guidance: "Photos from your photo monitoring points are especially useful, because the same views can be retaken later to show change. Use JPG or PNG files; large photos are reduced automatically. Only include photos you have permission to use, and avoid images of culturally sensitive places unless Traditional Owners agree.",
       moreInfo: "" },
@@ -547,9 +547,9 @@ window.APP_CONTENT = {
   /* ---------------- TAB 6: PATHWAY PLANNING ---------------- */
   pathway: {
     title: "Pathway planning",
-    intro: "Which actions need to happen now, which are needed as climate risk increases, and at what point do we need to change or stop an action? Draw each action as a line along increasing climate risk (light = low, dark = extreme), then click the line to fill in its pathway.",
+    intro: "Which actions need to happen now, which are needed as climate risk increases, and at what point do we need to change or stop an action? Draw each action as a line along increasing climate risk (light = low, dark = extreme). Click on a line to add a trigger, turning point or stopping point, and write its details right there.",
     help: {
-      instructions: "Add a line for each action you plan to carry forward, usually the higher-scoring ones. Click a line (or its name) to open its pathway form: note what must be in place first, set goals, and define the signals that tell you to start, change or stop. Then add a trigger, turning point or stopping point on the line at the level of climate risk where you would act, drag points to adjust them, and branch off a new line for an improved or additional action.",
+      instructions: "Add a line for each action you plan to carry forward, usually the higher-scoring ones. Click on a line, at the level of climate risk where you would act, to add a trigger, turning point or stopping point, and write what to look for in the box that opens beside it. The same text fills in the pathway form below the map, and text written in the form shows on the map. Click an action\u2019s name to open its form and note what must be in place first and the goals. Drag points to adjust them, and branch off a new line for an improved or additional action.",
       examples: "Spectacled flying-fox worked example:\n• Plant canopy around the roost (Now). Pre-conditions: cleared land next to the roost that is free of buildings and roads, landholder or council agreement, seedlings. Trigger: next wet-season planting window. Turning point (high risk): seedling survival below 50% after two wet seasons → switch to heat-tolerant species and water seedlings. Stop: canopy closed and self-sustaining.\n• Restore food trees across the landscape (Later). Trigger (moderate risk): a severe cyclone within 50 km, or funding secured. Turning point (very high risk): two years in a row of food shortages → regional food-tree program.\n• Heat-stress response protocol (Now). Turning point (high risk): deaths above about 5% of the roost → add shade planting and loggers; last resort at extreme risk: misting, only after talking with Traditional Owners.",
       exampleStep: "pathways",
       guidance: "An adaptation pathway is a sequence of actions linked by decision points. Instead of fixed dates, decisions are tied to the level of climate risk: do this now, watch for these signals, and switch to the next action when risk reaches a turning point. Triggers and turning points should be things you can observe or measure, ideally with existing monitoring.",
@@ -624,12 +624,12 @@ window.APP_CONTENT = {
     title: "Summary",
     intro: "A one-page summary of the plan. Use “Draft from earlier tabs” to fill the boxes from your answers, then edit the wording.",
     help: {
-      instructions: "Press “Draft from earlier tabs” to fill each box from your answers, then edit the text into short, clear points. Upload a photo of the species.",
+      instructions: "Press “Draft from earlier tabs” to fill each box from your answers, then edit the text into short, clear points. Add a photo of the species.",
       examples: "",
       guidance: "The summary page is often the only page people read. It should stand alone and be understood by landholders, rangers and funders. Aim for 2–4 short bullet points per box, using plain language.",
       moreInfo: "" },
     photoHelp: {
-      instructions: "Upload a photo of the species (JPG or PNG). Add a caption and a photo credit if the photo is not your own.",
+      instructions: "Add a photo of the species (JPG or PNG). Add a caption and a photo credit if the photo is not your own.",
       examples: "Caption: Adult koala, [location]\nCredit: J. Smith",
       guidance: "Use a clear, well-lit photo, ideally taken at or near the site. Make sure you have permission to use it. Portrait-shaped photos fit the summary layout best. Other photos are cropped to the poster’s photo box (3:4): use the crop position slider to keep the animal in view, or choose “Show the whole photo” to avoid cropping.",
       moreInfo: null },

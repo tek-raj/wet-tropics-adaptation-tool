@@ -880,3 +880,21 @@ input::placeholder, textarea::placeholder { color: #9aa4ab; }
 .si-list { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; }
 .si-pick { display: grid; gap: 8px; margin: 12px 0; }
 .si-pick .btn { text-align: left; }
+
+/* pathway map: writing box beside a point */
+.pb-stage { position: relative; }
+.pb-pop { position: absolute; z-index: 30; width: min(340px, calc(100% - 8px)); background: #fff; border: 1px solid #b9c6bf; border-radius: 10px; box-shadow: 0 10px 28px rgba(20,40,30,.24); padding: 10px 12px; font-size: .88rem; scroll-margin: 80px 0 16px; }
+.pb-pop::before { content: ""; position: absolute; left: var(--ax, 50%); top: -7px; width: 12px; height: 12px; margin-left: -6px; background: #fff; border: solid #b9c6bf; border-width: 1px 0 0 1px; transform: rotate(45deg); }
+.pb-pop.up::before { top: auto; bottom: -7px; border-width: 0 1px 1px 0; }
+.pb-pop-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pb-pop-x { border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.pb-pop-x:hover { background: var(--green-tint); }
+.pb-pop .pb-types { gap: 6px; margin-bottom: 8px; }
+.pb-pop .pb-type { font-size: .78rem; padding: 4px 9px; gap: 5px; }
+.pb-pop .pb-swatch { width: 11px; height: 11px; }
+.pb-pop label { display: block; font-weight: 600; margin-bottom: 4px; }
+.pb-pop textarea { width: 100%; margin: 0; }
+.pb-pop-hint { font-size: .78rem; color: var(--muted); margin-top: 3px; }
+.pb-pop-sub { font-weight: 600; margin: 10px 0 6px; }
+.pb-pop-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; }
+.pb-at { pointer-events: none; }

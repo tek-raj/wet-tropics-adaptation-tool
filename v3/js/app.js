@@ -769,7 +769,7 @@
           " next to any question for instructions, examples and guidance."),
         h("li", null, "Your work saves automatically in this browser. Use ", h("b", null, "Save plan file"),
           " to keep a copy you can reopen on any computer."),
-        h("li", null, "On the ", h("b", null, "Summary"), " tab, upload a photo of the species and draft the one-page summary."),
+        h("li", null, "On the ", h("b", null, "Summary"), " tab, add a photo of the species and draft the one-page summary."),
         h("li", null, "On the ", h("b", null, "Export"), " tab, download your report as Word (.docx) or PDF."))));
     if (window.MergeTool) el.append(window.MergeTool.startCard());
   };
@@ -1160,7 +1160,7 @@
       onchange: e => { const f = e.target.files[0]; if (f) readPhoto(f).then(p => { S.photo = { ...(S.photo || {}), ...p, pos: 50 }; changed(); paintPhoto(); }).catch(err => alert(err.message)); e.target.value = ""; } });
     const [prow, ppanel] = labelWithHelp("Species photo", C.summary.photoHelp, "photoFile");
     const photoBox = h("div", { class: "sbox sbox-photo" }, prow, ppanel, preview,
-      h("label", { class: "btn secondary upload", for: "photoFile" }, "Upload photo"), fileIn,
+      h("label", { class: "btn secondary upload", for: "photoFile" }, "Add photo"), fileIn,
       h("input", { type: "text", placeholder: "Caption (optional)", "aria-label": "Photo caption", value: (S.photo && S.photo.caption) || "",
         oninput: e => { S.photo = S.photo || {}; S.photo.caption = e.target.value; changed(); } }),
       h("input", { type: "text", placeholder: "Photo credit (optional)", "aria-label": "Photo credit", value: (S.photo && S.photo.credit) || "",
